@@ -1,6 +1,8 @@
 'use strict';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),plain=s=>s.replace(/<[^>]+>/g,'');
 let DB,CH=[],F={q:'',tag:'',status:'',rev:'',sub:''},MF={sub:'',chapter:'',cat:''};
+const FORM={id:'1FAIpQLSeVDcyLIFcbPpGIPWul4UboWVjw9JUUYj_kuaR8Xg-p47-UwA',nick:'entry.371322957',city:'entry.1721112929'};
+const SHARE='Share my nickname and city with the developer (optional). Your progress, notes and mistakes are never sent.';
 const STAGES={T:'Theory',P:'Practice',Q:'PYQs',R1:'First revision',R2:'Second revision'},CATS=['Concept','Formula','Calculation','Misread','Time','Guess'];
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const count=items=>items.filter(i=>state.done[i.id]).length;
@@ -70,7 +72,7 @@ mistakes(){
 },
 settings(){
   const p=state.profile;
-  return `<h1>Settings</h1>${inp('profile.name',p.name,'Nickname (optional)')}${inp('profile.city',p.city,'City (optional)')}${inp('profile.year',p.year,'Target exam year','number')}
+  return `<h1>Settings</h1>${inp('profile.name',p.name,'Nickname (optional)')}${inp('profile.city',p.city,'City (optional)')}${inp('profile.year',p.year,'Target exam year','number')}${inp('profile.share',p.share,SHARE,'checkbox')}${p.share?'<button data-act="share">Send updated details</button>':''}<p><small>Unticking stops future sending. To remove details already sent, ask the developer.</small></p>
   <p>Everything stays in this browser. Clearing site data erases it, so export a backup regularly.</p>
   <button data-act="export">Export backup</button> <button data-act="csv">Export mistakes as CSV</button><label>Import backup<input type="file" id="imp" accept=".json,application/json"></label>
   <h2>Coverage tags</h2><p>M+A: Main and Advanced. MAIN or ADV: that exam only. SUPP: optional. † means syllabus-dependent; check the official text. JEE Main is the 2027 syllabus; Advanced is the 2026 syllabus.</p>`;
@@ -89,7 +91,7 @@ function results(){
 }
 function render(){
   const [v,a]=location.hash.slice(1).split('/');
-  if(!state.onboarded){$('#main').innerHTML=`<h1>Welcome to your JEE PCM tracker</h1><p>No account needed. Your details stay on this device.</p>${inp('profile.name',state.profile.name,'Nickname (optional)')}${inp('profile.city',state.profile.city,'City (optional)')}${inp('profile.year',state.profile.year,'Target exam year','number')}<button data-act="start">Start tracking</button>`;return}
+  if(!state.onboarded){$('#main').innerHTML=`<h1>Welcome to your JEE PCM tracker</h1><p>No account needed. Your details stay on this device unless you choose to share your nickname and city below.</p>${inp('profile.name',state.profile.name,'Nickname (optional)')}${inp('profile.city',state.profile.city,'City (optional)')}${inp('profile.year',state.profile.year,'Target exam year','number')}${inp('profile.share',state.profile.share,SHARE,'checkbox')}<button data-act="start">Start tracking</button>`;return}
   $('#main').innerHTML=(loadError?`<p class="due">${loadError}</p>`:'')+(views[v]||views.home)(a);
   document.querySelectorAll('nav a').forEach(l=>l.classList.toggle('on',l.hash==='#'+(v||'home')));
 }
@@ -108,6 +110,16 @@ function download(name,text,type){
 }
 const csv=()=>'\ufeff'+[['date','subject','chapter','source','wrong','fix','cat','solved'],...state.mistakes.map(m=>[m.date,m.subject,m.chapter,m.source,m.wrong,m.fix,m.cat,m.solved?'Yes':'No'])]
   .map(r=>r.map(v=>{v=String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`}).join(',')).join('\r\n');
+/* Sends only nickname and city, and only when the student has ticked the share box. */
+async function share(){
+  const p=state.profile;if(!p.share||!(p.name||p.city))return 'skip';
+  try{await fetch(`https://docs.google.com/forms/d/e/${FORM.id}/formResponse`,{method:'POST',mode:'no-cors',body:new URLSearchParams({[FORM.nick]:p.name,[FORM.city]:p.city})});return true}catch(e){return false}
+}
+async function sendShare(){
+  const r=await share();
+  if(r===false){const t=$('#saved');t.textContent='Could not send. Try again online.';t.className='show bad';setTimeout(()=>t.className='',4000)}
+  else if(r===true)commit('Details sent');
+}
 function redraw(){const y=scrollY;render();scrollTo(0,y)}
 
 addEventListener('input',e=>{
@@ -121,6 +133,7 @@ addEventListener('change',async e=>{
   else if(d.p&&(t.type==='checkbox'||t.tagName==='SELECT')){
     setPath(d.p,t.type==='checkbox'?t.checked:t.value);
     if(d.p.startsWith('stages.'))state.touched[d.p.split('.')[1]]=Date.now();
+    if(d.p==='profile.share'&&t.checked&&state.onboarded)sendShare();
     if(d.p.endsWith('.subject'))setPath(d.p.replace('subject','chapter'),'');
     commit();redraw();
   }
@@ -138,7 +151,8 @@ addEventListener('change',async e=>{
 });
 addEventListener('click',e=>{
   const a=e.target.dataset.act;if(!a)return;
-  if(a==='start'){state.onboarded=true;commit();render()}
+  if(a==='start'){state.onboarded=true;commit();render();sendShare()}
+  if(a==='share')sendShare();
   if(a==='add'){MF={sub:'',chapter:'',cat:''};state.mistakes.push({date:today(),subject:'',chapter:'',source:'',wrong:'',fix:'',cat:'',solved:false});commit();redraw()}
   if(a==='del'&&confirm('Delete this mistake?')){state.mistakes.splice(+e.target.dataset.i,1);commit();redraw()}
   if(a==='week'){state.weeks.push(blankWeek());commit();location.hash='weekly/'+state.weeks.length}
