@@ -27,4 +27,4 @@ Progress is saved in this browser (localStorage) on every change. Each visitor a
 - After editing files, bump the cache name in `service-worker.js`.
 
 ## Optional sharing
-A student can tick "Share my nickname and city with the developer". Only the nickname and city are sent, to a Google Form (see `FORM` at the top of `js/app.js`). Progress, notes and mistakes never leave the browser.
+A student can tick "Share my nickname and city with the developer". Only the nickname, city and target year are sent, to a Google Form (see `FORM` at the top of `js/app.js`). Progress, notes and mistakes never leave the browser.

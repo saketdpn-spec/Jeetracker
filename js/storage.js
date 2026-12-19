@@ -1,7 +1,7 @@
 'use strict';
 const KEY='jee-pcm-v1';
 const blankWeek=()=>({from:'',to:'',hours:'',questions:'',accuracy:'',covered:'',well:'',weak:'',plan:'',formulas:false,log:false,pyq:false,mock:false});
-const blank=()=>({v:1,onboarded:false,profile:{name:'',city:'',year:'2027',share:false},done:{},notes:{},stages:{},rev:{},touched:{},weeks:Array.from({length:24},blankWeek),mistakes:[]});
+const blank=()=>({v:1,onboarded:false,profile:{name:'',city:'',year:'2027',share:false,sent:''},done:{},notes:{},stages:{},rev:{},touched:{},weeks:Array.from({length:24},blankWeek),mistakes:[]});
 const isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 /* Keeps only known keys with the expected types. */
 function clean(d){

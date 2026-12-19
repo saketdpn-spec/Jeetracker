@@ -1,8 +1,8 @@
 'use strict';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),plain=s=>s.replace(/<[^>]+>/g,'');
 let DB,CH=[],F={q:'',tag:'',status:'',rev:'',sub:''},MF={sub:'',chapter:'',cat:''};
-const FORM={id:'1FAIpQLSeVDcyLIFcbPpGIPWul4UboWVjw9JUUYj_kuaR8Xg-p47-UwA',nick:'entry.371322957',city:'entry.1721112929'};
-const SHARE='Share my nickname and city with the developer (optional). Your progress, notes and mistakes are never sent.';
+const FORM={id:'1FAIpQLSeVDcyLIFcbPpGIPWul4UboWVjw9JUUYj_kuaR8Xg-p47-UwA',nick:'entry.371322957',city:'entry.1721112929',year:'entry.462575957'};
+const SHARE='Share my nickname, city and target year with the developer (optional). Your progress, notes and mistakes are never sent.';
 const STAGES={T:'Theory',P:'Practice',Q:'PYQs',R1:'First revision',R2:'Second revision'},CATS=['Concept','Formula','Calculation','Misread','Time','Guess'];
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const count=items=>items.filter(i=>state.done[i.id]).length;
@@ -91,7 +91,7 @@ function results(){
 }
 function render(){
   const [v,a]=location.hash.slice(1).split('/');
-  if(!state.onboarded){$('#main').innerHTML=`<h1>Welcome to your JEE PCM tracker</h1><p>No account needed. Your details stay on this device unless you choose to share your nickname and city below.</p>${inp('profile.name',state.profile.name,'Nickname (optional)')}${inp('profile.city',state.profile.city,'City (optional)')}${inp('profile.year',state.profile.year,'Target exam year','number')}${inp('profile.share',state.profile.share,SHARE,'checkbox')}<button data-act="start">Start tracking</button>`;return}
+  if(!state.onboarded){$('#main').innerHTML=`<h1>Welcome to your JEE PCM tracker</h1><p>No account needed. Your details stay on this device unless you choose to share your nickname, city and target year below.</p>${inp('profile.name',state.profile.name,'Nickname (optional)')}${inp('profile.city',state.profile.city,'City (optional)')}${inp('profile.year',state.profile.year,'Target exam year','number')}${inp('profile.share',state.profile.share,SHARE,'checkbox')}<button data-act="start">Start tracking</button>`;return}
   $('#main').innerHTML=(loadError?`<p class="due">${loadError}</p>`:'')+(views[v]||views.home)(a);
   document.querySelectorAll('nav a').forEach(l=>l.classList.toggle('on',l.hash==='#'+(v||'home')));
 }
@@ -110,15 +110,23 @@ function download(name,text,type){
 }
 const csv=()=>'\ufeff'+[['date','subject','chapter','source','wrong','fix','cat','solved'],...state.mistakes.map(m=>[m.date,m.subject,m.chapter,m.source,m.wrong,m.fix,m.cat,m.solved?'Yes':'No'])]
   .map(r=>r.map(v=>{v=String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`}).join(',')).join('\r\n');
-/* Sends only nickname and city, and only when the student has ticked the share box. */
+/* Sends only nickname and city, only when ticked, and never the same details twice. */
+let sending=false;
 async function share(){
-  const p=state.profile;if(!p.share||!(p.name||p.city))return 'skip';
-  try{await fetch(`https://docs.google.com/forms/d/e/${FORM.id}/formResponse`,{method:'POST',mode:'no-cors',body:new URLSearchParams({[FORM.nick]:p.name,[FORM.city]:p.city})});return true}catch(e){return false}
+  const p=state.profile,key=[p.name,p.city,p.year].join('|');
+  if(!p.share||!(p.name||p.city))return 'skip';
+  if(p.sent===key)return 'same';
+  if(sending)return 'busy';
+  sending=true;
+  try{await fetch(`https://docs.google.com/forms/d/e/${FORM.id}/formResponse`,{method:'POST',mode:'no-cors',body:new URLSearchParams({[FORM.nick]:p.name,[FORM.city]:p.city,[FORM.year]:p.year})});p.sent=key;return true}
+  catch(e){return false}finally{sending=false}
 }
+function note(msg,bad){const t=$('#saved');t.textContent=msg;t.className=bad?'show bad':'show';clearTimeout(toastT);toastT=setTimeout(()=>t.className='',3500)}
 async function sendShare(){
   const r=await share();
-  if(r===false){const t=$('#saved');t.textContent='Could not send. Try again online.';t.className='show bad';setTimeout(()=>t.className='',4000)}
-  else if(r===true)commit('Details sent');
+  if(r===true)commit('Details sent');
+  else if(r===false)note('Could not send. Try again online.',true);
+  else if(r==='same')note('Already sent. Change your nickname, city or year to send again.');
 }
 function redraw(){const y=scrollY;render();scrollTo(0,y)}
 
