@@ -111,6 +111,9 @@ function download(name,text,type){
 const csv=()=>'\ufeff'+[['date','subject','chapter','source','wrong','fix','cat','solved'],...state.mistakes.map(m=>[m.date,m.subject,m.chapter,m.source,m.wrong,m.fix,m.cat,m.solved?'Yes':'No'])]
   .map(r=>r.map(v=>{v=String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`}).join(',')).join('\r\n');
 /* Sends only nickname and city, only when ticked, and never the same details twice. */
+/* Change BATCH to let everyone send their details once more, for example after clearing the form. */
+const BATCH='reset-2026-12-19';
+function resetShare(){const p=state.profile;if(p.batch!==BATCH){p.sent='';p.batch=BATCH;save()}}
 let sending=false;
 async function share(){
   const p=state.profile,key=[p.name,p.city,p.year].join('|');
@@ -152,7 +155,7 @@ addEventListener('change',async e=>{
   else if(t.id==='imp'&&t.files[0]){
     try{
       const next=clean(JSON.parse(await t.files[0].text()));
-      if(confirm('Replace all progress on this device with this backup?')){state=next;canSave=true;loadError='';commit('Backup imported');redraw()}
+      if(confirm('Replace all progress on this device with this backup?')){state=next;canSave=true;loadError='';resetShare();commit('Backup imported');redraw()}
     }catch(err){alert('Import failed. Your progress is unchanged. Choose a JSON backup exported by this app.')}
     t.value='';
   }
@@ -170,7 +173,7 @@ addEventListener('click',e=>{
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 addEventListener('storage',e=>{if(e.key===KEY){load();redraw()}});
 fetch('data/syllabus.json').then(r=>r.json()).then(j=>{
-  DB=j;CH=j.subjects.flatMap(s=>s.chapters);load();render();
+  DB=j;CH=j.subjects.flatMap(s=>s.chapters);load();resetShare();render();
   navigator.storage?.persist?.();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('service-worker.js');
 }).catch(()=>$('#main').textContent='The syllabus could not load. Serve this folder over http and reload.');
