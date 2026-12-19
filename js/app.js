@@ -1,6 +1,6 @@
 'use strict';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),plain=s=>s.replace(/<[^>]+>/g,'');
-let DB,CH=[],F={q:'',tag:'',status:'',rev:'',sub:''},MF={sub:'',chapter:'',cat:''};
+let FM={},FO={},DB,CH=[],F={q:'',tag:'',status:'',rev:'',sub:''},MF={sub:'',chapter:'',cat:''};
 const FORM={id:'1FAIpQLSeVDcyLIFcbPpGIPWul4UboWVjw9JUUYj_kuaR8Xg-p47-UwA',nick:'entry.371322957',city:'entry.1721112929',year:'entry.462575957'};
 const SHARE='Share my nickname, city and target year with the developer (optional). Your progress, notes and mistakes are never sent.';
 const STAGES={T:'Theory',P:'Practice',Q:'PYQs',R1:'First revision',R2:'Second revision'},CATS=['Concept','Formula','Calculation','Misread','Time','Guess'];
@@ -16,6 +16,8 @@ const inp=(path,val,label,type='text',extra='')=>type==='area'?`<label>${label}<
   :`<label>${label}<input type="${type}" data-p="${path}" value="${esc(val)}" ${extra}></label>`;
 const sel=(attr,val,opts,label)=>`<label>${label}<select ${attr}>${opts.map(([v,t])=>`<option value="${esc(v)}" ${v===val?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
 const card=c=>{const n=count(c.items);return `<a class="row ${c.id[0]}" href="#c/${c.id}"><span>${c.id} ${esc(c.name)}</span><small>${n}/${c.items.length} (${pct(n,c.items.length)}%) ${revLabel(c.id)}</small>${bar(n,c.items.length,c.id[0])}</a>`};
+const fmt=s=>esc(s).replace(/([\^_])(\{[^}]*\}|[A-Za-z0-9])/g,(m,c,x)=>`<${c==='^'?'sup':'sub'}>${x.replace(/^\{|\}$/g,'')}</${c==='^'?'sup':'sub'}>`);
+const formulas=id=>{const f=FM[id];return f?`<details class="fm" data-fm="${id}" ${FO[id]?'open':''}><summary>View formulas (${f.length})</summary><p><small>Core formulas added by the developer, not part of the official checklist. Check them against your textbook.</small></p><ul>${f.map(x=>{const i=x.indexOf(': ');return `<li>${i<0?fmt(x):`<small>${fmt(x.slice(0,i))}</small><br>${fmt(x.slice(i+2))}`}</li>`}).join('')}</ul></details>`:'<p><small>Formulas for this chapter are coming soon.</small></p>'};
 const recent=list=>list.filter(c=>state.touched[c.id]).sort((a,b)=>state.touched[b.id]-state.touched[a.id]).slice(0,5);
 const itemRow=(i,full)=>`<li><label class="ck"><input type="checkbox" data-done="${i.id}" ${state.done[i.id]?'checked':''}><span><em>${i.tag}</em> ${i.text}</span></label>${full?`<details ${state.notes[i.id]?'open':''}><summary>Note</summary><textarea data-p="notes.${i.id}" aria-label="Note">${esc(state.notes[i.id])}</textarea></details>`:`<a href="#c/${i.id.slice(0,3)}">${i.id.slice(0,3)}</a>`}</li>`;
 
@@ -47,6 +49,7 @@ c(id){
   const n=count(c.items),st=state.stages[id]||{};
   return `<a href="#s/${id[0]}">Back to subject</a><h1>${id} ${esc(c.name)}</h1><p>${n}/${c.items.length} (${pct(n,c.items.length)}%) ${revLabel(id)}</p>${bar(n,c.items.length,id[0])}
   <div class="stages">${Object.entries(STAGES).map(([k,v])=>inp(`stages.${id}.${k}`,st[k],`<b>${k}</b> ${v}`,'checkbox')).join('')}</div>
+  ${formulas(id)}
   ${[...new Set(c.items.map(i=>i.type))].map(t=>`<h2>${t}</h2><ul>${c.items.filter(i=>i.type===t).map(i=>itemRow(i,true)).join('')}</ul>`).join('')}`;
 },
 revision(id){
@@ -170,10 +173,12 @@ addEventListener('click',e=>{
   if(a==='export')download(`jee-backup-${today()}.json`,JSON.stringify(state),'application/json');
   if(a==='csv')download(`jee-mistakes-${today()}.csv`,csv(),'text/csv');
 });
+addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.fm)FO[d.dataset.fm]=d.open},true);
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 addEventListener('storage',e=>{if(e.key===KEY){load();redraw()}});
 fetch('data/syllabus.json').then(r=>r.json()).then(j=>{
   DB=j;CH=j.subjects.flatMap(s=>s.chapters);load();resetShare();render();
+  fetch('data/formulas.json').then(r=>r.json()).then(j=>{FM=j;if(location.hash.startsWith('#c/'))redraw()}).catch(()=>{});
   navigator.storage?.persist?.();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('service-worker.js');
 }).catch(()=>$('#main').textContent='The syllabus could not load. Serve this folder over http and reload.');

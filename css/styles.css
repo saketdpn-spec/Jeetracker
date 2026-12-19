@@ -27,3 +27,7 @@ nav a.on{color:var(--ink);font-weight:600}
 #saved.show{opacity:1}#saved.bad{color:#ff9c9c}
 :focus-visible{outline:2px solid var(--P)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+details.fm>summary{color:var(--P);font-weight:600;min-height:44px;display:flex;align-items:center;cursor:pointer}
+.fm li{padding:8px 0}
+sup,sub{line-height:0;font-size:.75em}
+.ck b{flex:none}
